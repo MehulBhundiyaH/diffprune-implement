@@ -124,6 +124,28 @@ python fid_score.py --save-stats data/cifar10_images run/fid_stats_cifar10.npz -
 python fid_score.py run/sample/ddpm_cifar10_pruned run/fid_stats_cifar10.npz --device cuda:0 --batch-size 256
 ```
 
+## Robust Accuracy vs Pruning Ratio (CIFAR-10)
+
+This repo can also evaluate how the DDPM pruning ratio affects *robust accuracy* when using the (pruned) diffusion
+model as a **purifier** before classification.
+
+1) Install extra deps:
+```bash
+pip install -r requirements.txt
+```
+
+2) Sweep pruning ratios and run PGD (Linf, eps=8/255) with purification:
+```bash
+python ddpm_robust_sweep.py \
+  --base_model_path pretrained/ddpm_ema_cifar10 \
+  --ratios 0,0.1,0.2,0.3 \
+  --attack pgd --eps 0.03137255 --pgd_steps 20 --pgd_alpha 0.00784314 \
+  --purify --purify_t 250 --ddim_steps 50 \
+  --device cuda:0
+```
+
+The script appends results to `run/robust_sweep/results.csv`.
+
 ### 5. (Optional) Distributed Training and Sampling with Accelerate
 This project supports distributed training and sampling. 
 ```bash

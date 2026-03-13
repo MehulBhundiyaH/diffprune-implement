@@ -884,7 +884,6 @@ class AttnProcessor2_0:
         batch_size, sequence_length, _ = (
             hidden_states.shape if encoder_hidden_states is None else encoder_hidden_states.shape
         )
-        inner_dim = hidden_states.shape[-1]
 
         if attention_mask is not None:
             attention_mask = attn.prepare_attention_mask(attention_mask, sequence_length, batch_size)
@@ -904,6 +903,22 @@ class AttnProcessor2_0:
 
         key = attn.to_k(encoder_hidden_states)
         value = attn.to_v(encoder_hidden_states)
+
+        # NOTE: head_dim must be computed from the *projected* inner dimension (Q/K/V),
+        # not from the input hidden_states channel dimension. Pruning can change the
+        # projection sizes, so using hidden_states.shape[-1] here can lead to invalid
+        # reshapes.
+        inner_dim = query.shape[-1]
+        if inner_dim % attn.heads != 0:
+            raise ValueError(
+                f"Attention inner_dim ({inner_dim}) must be divisible by number of heads ({attn.heads}). "
+                "This can happen after structured pruning of attention projections."
+            )
+
+        if key.shape[-1] != inner_dim or value.shape[-1] != inner_dim:
+            raise ValueError(
+                f"Projected Q/K/V dims must match, got q={inner_dim}, k={key.shape[-1]}, v={value.shape[-1]}."
+            )
 
         head_dim = inner_dim // attn.heads
         query = query.view(batch_size, -1, attn.heads, head_dim).transpose(1, 2)
